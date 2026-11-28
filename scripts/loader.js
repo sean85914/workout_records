@@ -46,6 +46,19 @@ function buildRow(record, columns) {
             } else {
                 td.textContent = cellText(value);
             }
+        } else if (column === "Description") {
+            if (value === null) {
+                td.textContent = "";
+                tr.appendChild(td);
+                return;
+            }
+            const lines = String(value).split("<br>");
+            lines.forEach((line, index) => {
+                if (index > 0) {
+                    td.appendChild(document.createElement("br"));
+                }
+                td.appendChild(document.createTextNode(line));
+            });
         } else {
             td.textContent = cellText(value);
         }
