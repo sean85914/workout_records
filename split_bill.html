@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>分帳計算機</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* 隱藏原生數字輸入框上下微調箭頭，保持版面乾淨，僅在 hover 或 focus 時顯示 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    input[type="number"]:hover::-webkit-inner-spin-button,
+    input[type="number"]:focus::-webkit-inner-spin-button,
+    input[type="number"]:hover::-webkit-outer-spin-button,
+    input[type="number"]:focus::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+
+    /* 自訂 Obsidian 風格核取方塊 */
+    .obsidian-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1.15rem;
+      height: 1.15rem;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 0.3rem;
+      background-color: #ffffff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .obsidian-checkbox:hover {
+      border-color: #6366f1;
+    }
+    .obsidian-checkbox:checked {
+      background-color: #4f46e5;
+      border-color: #4f46e5;
+    }
+    .obsidian-checkbox:checked::after {
+      content: '';
+      width: 0.35rem;
+      height: 0.6rem;
+      border: solid white;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+      margin-bottom: 1px;
+    }
+
+    /* 捲軸微調 */
+    .table-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #cbd5e1;
+    }
+  </style>
+</head>
+<body class="bg-[#fafafa] text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- 頂部標題列 -->
+  <header class="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-8 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+        </span>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">分帳計算機</h1>
+      </div>
+      <p class="mt-1.5 text-sm text-slate-500">
+        直接點擊欄位編輯名稱與金額；總數量為 <span class="font-medium text-slate-700">1</span> 時自動均分，大於 <span class="font-medium text-slate-700">1</span> 時自動切換為按數量分配。
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2.5 self-start sm:self-end">
+      <button id="btn-reset" type="button"
+        class="px-3.5 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition shadow-2xs cursor-pointer">
+        重設表格
+      </button>
+      <button id="btn-calculate" type="button"
+        class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 active:bg-indigo-800 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        計算分帳
+      </button>
+    </div>
+  </header>
+
+  <!-- 主要工作區 -->
+  <main class="w-full max-w-6xl mx-auto px-4 sm:px-8 pb-16 flex-1 space-y-6">
+
+    <!-- 提示訊息區（取代 alert） -->
+    <div id="toast-box" class="hidden rounded-lg border px-4 py-3 text-sm flex items-center justify-between transition-all">
+      <span id="toast-message"></span>
+      <button id="toast-close" type="button" class="text-current opacity-60 hover:opacity-100 ml-4 cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Obsidian 風格一體化分帳表格容器 -->
+    <section class="relative group/workspace">
+      <div class="flex items-stretch">
+        <!-- 表格主體卡片 -->
+        <div class="flex-1 min-w-0 bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden">
+          <div class="overflow-x-auto table-scroll">
+            <table id="split-table" class="w-full border-collapse text-left text-sm">
+              <thead id="table-head" class="bg-slate-50/80 border-b border-slate-200 text-slate-600 select-none">
+                <!-- 由 JS 動態渲染表頭 -->
+              </thead>
+              <tbody id="table-body" class="divide-y divide-slate-100">
+                <!-- 由 JS 動態渲染品項列 -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 底部 Hover 新增品項列（Obsidian 風格） -->
+          <div class="relative border-t border-slate-100 group/add-row">
+            <button id="btn-add-row" type="button"
+              class="w-full py-2 px-4 flex items-center justify-center gap-1.5 text-xs font-medium text-slate-400 hover:text-indigo-600 hover:bg-indigo-50/60 transition-all duration-150 opacity-70 sm:opacity-35 group-hover/workspace:opacity-100 group-hover/add-row:opacity-100 cursor-pointer"
+              title="新增品項列">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>新增品項</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 右側 Hover 新增人員欄（Obsidian 風格） -->
+        <div class="pl-1.5 flex items-stretch group/add-col">
+          <button id="btn-add-col" type="button"
+            class="w-8 sm:w-9 rounded-xl border border-dashed border-slate-200 hover:border-indigo-300 bg-white/60 hover:bg-indigo-50/70 text-slate-400 hover:text-indigo-600 flex flex-col items-center justify-center gap-1 transition-all duration-150 opacity-75 sm:opacity-30 group-hover/workspace:opacity-100 group-hover/add-col:opacity-100 cursor-pointer"
+            title="新增人員欄位">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span class="text-[11px] font-medium tracking-wider">人員</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 計算結果區塊 -->
+    <section id="result-section" class="hidden space-y-4 pt-2">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">分帳結算結果</h2>
+          <p class="text-xs text-slate-500 mt-0.5">金額顯示至小數點後一位，點擊卡片可檢視明細</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <div class="bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+            <span class="text-slate-500">帳單總金額：</span>
+            <span id="summary-total-bill" class="font-semibold text-slate-900">$0.0</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+            <span class="text-slate-500">已分配總額：</span>
+            <span id="summary-allocated-bill" class="font-semibold text-indigo-600">$0.0</span>
+          </div>
+          <button id="btn-export" type="button" data-html2canvas-ignore="true"
+            class="px-3 py-1.5 text-xs font-medium text-indigo-600 bg-white border border-indigo-200 rounded-lg hover:bg-indigo-50 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-wait">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4-4a3 3 0 014 0l4 4m-2-2l1-1a3 3 0 014 0l2 2M14 8h.01M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span id="btn-export-label">匯出圖片</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 未完全分配警告橫幅 -->
+      <div id="unallocated-warning" class="hidden rounded-xl bg-amber-50 border border-amber-200/80 p-3.5 text-xs text-amber-800 space-y-1">
+        <div class="font-semibold flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span>部分品項尚未完全分配</span>
+        </div>
+        <ul id="unallocated-list" class="list-disc list-inside pl-1 space-y-0.5 text-amber-700"></ul>
+      </div>
+
+      <!-- 每人應付卡片網格 -->
+      <div id="result-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- 由 JS 動態生成 -->
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * 分帳計算機狀態管理與核心邏輯
+     * 支援：
+     * 1. 單一表格內直接新增/刪除/編輯人員與品項
+     * 2. 總數量 <= 1 自動使用 Checkbox 均分；總數量 > 1 自動切換為整數輸入按數量分配
+     * 3. 即時限制單行所有人員輸入數量總和不得大於該行總數量
+     * 4. 計算結果精確至小數點後一位 (.toFixed(1))
+     */
+    (function () {
+      // 產生唯一識別碼
+      let uidCounter = 1;
+      const nextId = (prefix) => `${prefix}_${uidCounter++}`;
+
+      // 初始狀態（無預設範例金額，保留空白可編輯列與預設人員名稱）
+      let state = createInitialState();
+
+      function createInitialState() {
+        const p1 = nextId('person');
+        const p2 = nextId('person');
+        return {
+          people: [
+            { id: p1, name: '成員 1' },
+            { id: p2, name: '成員 2' }
+          ],
+          items: [
+            createEmptyItem([p1, p2]),
+            createEmptyItem([p1, p2])
+          ]
+        };
+      }
+
+      function createEmptyItem(personIds) {
+        const allocations = {};
+        personIds.forEach((pid) => {
+          allocations[pid] = { checked: false, qty: 0 };
+        });
+        return {
+          id: nextId('item'),
+          name: '',
+          price: '',
+          totalQty: 1,
+          allocations
+        };
+      }
+
+      // DOM 參照
+      const tableHead = document.getElementById('table-head');
+      const tableBody = document.getElementById('table-body');
+      const btnAddRow = document.getElementById('btn-add-row');
+      const btnAddCol = document.getElementById('btn-add-col');
+      const btnCalculate = document.getElementById('btn-calculate');
+      const btnReset = document.getElementById('btn-reset');
+      const btnExport = document.getElementById('btn-export');
+      const btnExportLabel = document.getElementById('btn-export-label');
+      const resultSection = document.getElementById('result-section');
+      const resultCards = document.getElementById('result-cards');
+      const summaryTotalBill = document.getElementById('summary-total-bill');
+      const summaryAllocatedBill = document.getElementById('summary-allocated-bill');
+      const unallocatedWarning = document.getElementById('unallocated-warning');
+      const unallocatedList = document.getElementById('unallocated-list');
+      const toastBox = document.getElementById('toast-box');
+      const toastMessage = document.getElementById('toast-message');
+      const toastClose = document.getElementById('toast-close');
+
+      let toastTimer = null;
+
+      function showToast(msg, type = 'info') {
+        clearTimeout(toastTimer);
+        toastMessage.textContent = msg;
+        toastBox.className = 'rounded-lg border px-4 py-3 text-sm flex items-center justify-between transition-all';
+        if (type === 'error') {
+          toastBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+        } else if (type === 'success') {
+          toastBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+        } else {
+          toastBox.classList.add('bg-slate-100', 'border-slate-200', 'text-slate-700');
+        }
+        toastTimer = setTimeout(() => {
+          toastBox.classList.add('hidden');
+        }, 3200);
+      }
+
+      toastClose.addEventListener('click', () => {
+        toastBox.classList.add('hidden');
+      });
+
+      // 計算某列目前已分配的總數量
+      function getRowAllocatedQty(item) {
+        return state.people.reduce((sum, p) => {
+          const val = parseInt(item.allocations[p.id]?.qty, 10) || 0;
+          return sum + val;
+        }, 0);
+      }
+
+      // 渲染表頭
+      function renderHead() {
+        const tr = document.createElement('tr');
+
+        // 固定前三欄：品項名稱、品項總價、總數量
+        const fixedCols = [
+          { label: '品項名稱', width: 'min-w-[150px] sm:min-w-[190px]', align: 'text-left' },
+          { label: '品項總價', width: 'w-28 sm:w-32', align: 'text-right' },
+          { label: '總數量', width: 'w-24 sm:w-28', align: 'text-center' }
+        ];
+
+        fixedCols.forEach((col) => {
+          const th = document.createElement('th');
+          th.className = `py-2.5 px-3 font-semibold text-xs tracking-wide text-slate-500 border-r border-slate-200/70 ${col.width} ${col.align}`;
+          th.textContent = col.label;
+          tr.appendChild(th);
+        });
+
+        // 動態人員欄位
+        state.people.forEach((person, idx) => {
+          const th = document.createElement('th');
+          th.className = 'group/col relative py-2 px-2.5 min-w-[104px] border-r last:border-r-0 border-slate-200/70 text-center align-middle';
+
+          const wrapper = document.createElement('div');
+          wrapper.className = 'relative flex items-center justify-center';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.value = person.name;
+          input.placeholder = `成員 ${idx + 1}`;
+          input.ariaLabel = `人員名稱 ${idx + 1}`;
+          input.className = 'w-full text-center text-xs font-semibold text-slate-700 bg-transparent border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded-md px-2 py-1 outline-none transition';
+
+          input.addEventListener('input', (e) => {
+            person.name = e.target.value;
+          });
+
+          input.addEventListener('blur', (e) => {
+            if (!e.target.value.trim()) {
+              person.name = `成員 ${idx + 1}`;
+              e.target.value = person.name;
+            }
+          });
+
+          wrapper.appendChild(input);
+
+          // 刪除人員按鈕（保留至少 1 人）
+          if (state.people.length > 1) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.title = '移除此人員';
+            delBtn.className = 'opacity-0 group-hover/col:opacity-100 focus:opacity-100 absolute -top-1.5 -right-1 w-4 h-4 rounded-full bg-slate-200 hover:bg-rose-500 text-slate-600 hover:text-white flex items-center justify-center transition cursor-pointer';
+            delBtn.innerHTML = `<svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+            delBtn.addEventListener('click', () => removePerson(person.id));
+            wrapper.appendChild(delBtn);
+          }
+
+          th.appendChild(wrapper);
+          tr.appendChild(th);
+        });
+
+        tableHead.innerHTML = '';
+        tableHead.appendChild(tr);
+      }
+
+      // 渲染表格主體
+      function renderBody() {
+        tableBody.innerHTML = '';
+
+        state.items.forEach((item, rowIdx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'group/row h-16 hover:bg-slate-50/70 transition-colors';
+          tr.dataset.itemId = item.id;
+
+          const isQtyMode = (parseInt(item.totalQty, 10) || 1) > 1;
+
+          // 1. 品項名稱欄（含 hover 刪除列按鈕）
+          const tdName = document.createElement('td');
+          tdName.className = 'relative py-2 px-2.5 border-r border-slate-100 align-middle';
+
+          const nameWrap = document.createElement('div');
+          nameWrap.className = 'flex items-center gap-1';
+
+          if (state.items.length > 1) {
+            const delRowBtn = document.createElement('button');
+            delRowBtn.type = 'button';
+            delRowBtn.title = '刪除此品項';
+            delRowBtn.className = 'opacity-0 group-hover/row:opacity-100 focus:opacity-100 shrink-0 w-5 h-5 rounded hover:bg-rose-50 text-slate-300 hover:text-rose-500 flex items-center justify-center transition cursor-pointer';
+            delRowBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+            delRowBtn.addEventListener('click', () => removeItem(item.id));
+            nameWrap.appendChild(delRowBtn);
+          }
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.value = item.name;
+          nameInput.placeholder = `品項 ${rowIdx + 1}`;
+          nameInput.ariaLabel = `品項 ${rowIdx + 1} 名稱`;
+          nameInput.className = 'w-full text-sm text-slate-800 placeholder:text-slate-300 bg-transparent border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded-md px-2 py-1 outline-none transition';
+          nameInput.addEventListener('input', (e) => {
+            item.name = e.target.value;
+          });
+
+          nameWrap.appendChild(nameInput);
+          tdName.appendChild(nameWrap);
+          tr.appendChild(tdName);
+
+          // 2. 品項總價欄
+          const tdPrice = document.createElement('td');
+          tdPrice.className = 'py-2 px-2.5 border-r border-slate-100 align-middle';
+
+          const priceWrap = document.createElement('div');
+          priceWrap.className = 'relative flex items-center';
+
+          const dollarSign = document.createElement('span');
+          dollarSign.className = 'text-xs text-slate-400 select-none pl-1.5';
+          dollarSign.textContent = '$';
+
+          const priceInput = document.createElement('input');
+          priceInput.type = 'number';
+          priceInput.min = '0';
+          priceInput.step = 'any';
+          priceInput.value = item.price;
+          priceInput.placeholder = '0';
+          priceInput.ariaLabel = `品項 ${rowIdx + 1} 總價`;
+          priceInput.className = 'w-full text-right text-sm font-medium text-slate-800 placeholder:text-slate-300 bg-transparent border border-transparent hover:border-slate-200 focus:border-indigo-400 focus:bg-white rounded-md pr-2 pl-1 py-1 outline-none transition';
+          priceInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            if (val !== '' && parseFloat(val) < 0) {
+              e.target.value = '0';
+              item.price = '0';
+            } else {
+              item.price = val;
+            }
+          });
+
+          priceWrap.appendChild(dollarSign);
+          priceWrap.appendChild(priceInput);
+          tdPrice.appendChild(priceWrap);
+          tr.appendChild(tdPrice);
+
+          // 3. 總數量欄（決定整列是均分 Checkbox 還是數量 Int 輸入）
+          const tdQty = document.createElement('td');
+          tdQty.className = 'relative py-2 px-2.5 border-r border-slate-100 align-middle text-center';
+
+          const qtyContainer = document.createElement('div');
+          qtyContainer.className = 'flex flex-col items-center justify-center';
+
+          const qtyInput = document.createElement('input');
+          qtyInput.type = 'number';
+          qtyInput.min = '1';
+          qtyInput.step = '1';
+          qtyInput.value = item.totalQty;
+          qtyInput.ariaLabel = `品項 ${rowIdx + 1} 總數量`;
+          qtyInput.className = 'w-16 text-center text-sm font-medium text-slate-800 bg-slate-50/70 hover:bg-white border border-slate-200/80 focus:border-indigo-400 focus:bg-white rounded-md py-1 px-1 outline-none transition';
+
+          qtyInput.addEventListener('input', (e) => {
+            handleTotalQtyChange(item, e.target.value, tr);
+          });
+
+          qtyInput.addEventListener('blur', (e) => {
+            let parsed = parseInt(e.target.value, 10);
+            if (isNaN(parsed) || parsed < 1) {
+              parsed = 1;
+              e.target.value = 1;
+              handleTotalQtyChange(item, 1, tr);
+            }
+          });
+
+          qtyContainer.appendChild(qtyInput);
+
+          // 在數量分配模式 (>1) 下顯示即時已分配進度徽章
+          const badge = document.createElement('span');
+          badge.className = 'qty-status-badge text-[10px] mt-0.5 leading-tight font-medium';
+          // 徽章用絕對定位，不佔欄位高度，輸入框才能與同列其他儲存格在同一水平線
+          const badgeWrap = document.createElement('div');
+          badgeWrap.className = 'absolute inset-x-0 bottom-0.5 text-center pointer-events-none';
+          badgeWrap.appendChild(badge);
+
+          tdQty.appendChild(qtyContainer);
+          tdQty.appendChild(badgeWrap);
+          tr.appendChild(tdQty);
+
+          // 4. 各人員分配儲存格
+          state.people.forEach((person) => {
+            const tdPerson = document.createElement('td');
+            tdPerson.className = 'person-cell py-2 px-2.5 border-r last:border-r-0 border-slate-100 text-center align-middle';
+            tdPerson.dataset.personId = person.id;
+            tr.appendChild(tdPerson);
+          });
+
+          tableBody.appendChild(tr);
+
+          // 渲染該列的人員儲存格與數量徽章
+          renderRowAllocations(item, tr);
+        });
+      }
+
+      // 單獨更新某一列的人員輸入元件（避免整表重繪導致 focus 遺失）
+      function renderRowAllocations(item, tr) {
+        const totalQty = parseInt(item.totalQty, 10) || 1;
+        const isQtyMode = totalQty > 1;
+        const allocatedSum = getRowAllocatedQty(item);
+
+        // 更新總數量下方的分配進度提示
+        const badge = tr.querySelector('.qty-status-badge');
+        if (badge) {
+          if (isQtyMode) {
+            badge.textContent = `已分 ${allocatedSum}/${totalQty}`;
+            if (allocatedSum === totalQty) {
+              badge.className = 'qty-status-badge text-[10px] mt-0.5 leading-tight font-medium text-emerald-600';
+            } else {
+              badge.className = 'qty-status-badge text-[10px] mt-0.5 leading-tight font-medium text-amber-600';
+            }
+          } else {
+            badge.textContent = '均分';
+            badge.className = 'qty-status-badge text-[10px] mt-0.5 leading-tight text-slate-400';
+          }
+        }
+
+        const cells = tr.querySelectorAll('.person-cell');
+        cells.forEach((td) => {
+          const personId = td.dataset.personId;
+          if (!item.allocations[personId]) {
+            item.allocations[personId] = { checked: false, qty: 0 };
+          }
+          const alloc = item.allocations[personId];
+
+          td.innerHTML = '';
+
+          if (!isQtyMode) {
+            // 模式 A：均分模式 -> Checkbox
+            const label = document.createElement('label');
+            label.className = 'inline-flex items-center justify-center w-full h-8 cursor-pointer';
+
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = Boolean(alloc.checked);
+            cb.className = 'obsidian-checkbox';
+            cb.addEventListener('change', (e) => {
+              alloc.checked = e.target.checked;
+              alloc.qty = e.target.checked ? 1 : 0;
+            });
+
+            label.appendChild(cb);
+            td.appendChild(label);
+          } else {
+            // 模式 B：按數量分模式 -> 整數輸入框，嚴格限制總和 <= totalQty
+            const currentVal = parseInt(alloc.qty, 10) || 0;
+            const otherSum = allocatedSum - currentVal;
+            const maxAllowed = Math.max(0, totalQty - otherSum);
+
+            const numInput = document.createElement('input');
+            numInput.type = 'number';
+            numInput.min = '0';
+            numInput.max = String(maxAllowed);
+            numInput.step = '1';
+            numInput.value = currentVal > 0 ? String(currentVal) : '';
+            numInput.placeholder = '0';
+            numInput.className = `w-16 text-center text-sm rounded-md py-1 px-1.5 border outline-none transition ${
+              currentVal > 0
+                ? 'font-semibold text-indigo-700 bg-indigo-50/70 border-indigo-200 focus:border-indigo-500'
+                : 'text-slate-600 bg-transparent border-slate-200/70 hover:border-slate-300 focus:border-indigo-400 focus:bg-white'
+            }`;
+
+            numInput.addEventListener('input', (e) => {
+              const latestTotal = parseInt(item.totalQty, 10) || 1;
+              const currentOtherSum = state.people.reduce((sum, p) => {
+                if (p.id === personId) return sum;
+                return sum + (parseInt(item.allocations[p.id]?.qty, 10) || 0);
+              }, 0);
+              const allowed = Math.max(0, latestTotal - currentOtherSum);
+
+              let raw = e.target.value.trim();
+              if (raw === '') {
+                alloc.qty = 0;
+                alloc.checked = false;
+                updateRowQtyConstraints(item, tr);
+                return;
+              }
+
+              let parsed = parseInt(raw, 10);
+              if (isNaN(parsed) || parsed < 0) {
+                parsed = 0;
+              }
+              if (parsed > allowed) {
+                parsed = allowed;
+                e.target.value = parsed > 0 ? String(parsed) : '';
+                showToast(`此品項總數量為 ${latestTotal}，該欄最多可輸入 ${allowed}`, 'info');
+              } else {
+                e.target.value = parsed > 0 ? String(parsed) : '0';
+              }
+
+              alloc.qty = parsed;
+              alloc.checked = parsed > 0;
+              updateRowQtyConstraints(item, tr);
+            });
+
+            td.appendChild(numInput);
+          }
+        });
+      }
+
+      // 即時更新該列所有人員輸入框的 max 屬性、樣式與進度徽章（不重建 DOM 節點，保留游標焦點）
+      function updateRowQtyConstraints(item, tr) {
+        const totalQty = parseInt(item.totalQty, 10) || 1;
+        const allocatedSum = getRowAllocatedQty(item);
+
+        const badge = tr.querySelector('.qty-status-badge');
+        if (badge) {
+          badge.textContent = `已分 ${allocatedSum}/${totalQty}`;
+          badge.className =
+            allocatedSum === totalQty
+              ? 'qty-status-badge text-[10px] mt-0.5 leading-tight font-medium text-emerald-600'
+              : 'qty-status-badge text-[10px] mt-0.5 leading-tight font-medium text-amber-600';
+        }
+
+        const cells = tr.querySelectorAll('.person-cell');
+        cells.forEach((td) => {
+          const personId = td.dataset.personId;
+          const input = td.querySelector('input[type="number"]');
+          if (!input) return;
+
+          const val = parseInt(item.allocations[personId]?.qty, 10) || 0;
+          const otherSum = allocatedSum - val;
+          const maxAllowed = Math.max(0, totalQty - otherSum);
+          input.max = String(maxAllowed);
+
+          if (val > 0) {
+            input.className =
+              'w-16 text-center text-sm rounded-md py-1 px-1.5 border outline-none transition font-semibold text-indigo-700 bg-indigo-50/70 border-indigo-200 focus:border-indigo-500';
+          } else {
+            input.className =
+              'w-16 text-center text-sm rounded-md py-1 px-1.5 border outline-none transition text-slate-600 bg-transparent border-slate-200/70 hover:border-slate-300 focus:border-indigo-400 focus:bg-white';
+          }
+        });
+      }
+
+      // 當總數量欄位變更時的自動模式切換與比例縮減處理
+      function handleTotalQtyChange(item, rawValue, tr) {
+        const prevQty = parseInt(item.totalQty, 10) || 1;
+        let newQty = parseInt(rawValue, 10);
+
+        if (rawValue === '') {
+          // 暫時允許清空輸入中，不立即強制覆蓋，等 blur 補回 1
+          return;
+        }
+
+        if (isNaN(newQty) || newQty < 1) {
+          newQty = 1;
+        }
+
+        item.totalQty = newQty;
+
+        if (newQty <= 1) {
+          // 切換回均分模式：若先前有分配數量 (>0)，保留勾選狀態
+          state.people.forEach((p) => {
+            const alloc = item.allocations[p.id];
+            if (prevQty > 1) {
+              alloc.checked = (parseInt(alloc.qty, 10) || 0) > 0;
+            }
+            alloc.qty = alloc.checked ? 1 : 0;
+          });
+        } else {
+          // 數量大於 1：若從均分模式切換過來，將原本勾選的人初始化為 1（若超過新總數量則依序截斷）
+          if (prevQty <= 1) {
+            let remaining = newQty;
+            state.people.forEach((p) => {
+              const alloc = item.allocations[p.id];
+              if (alloc.checked && remaining > 0) {
+                alloc.qty = 1;
+                remaining -= 1;
+              } else {
+                alloc.qty = 0;
+                alloc.checked = false;
+              }
+            });
+          } else {
+            // 原本就是數量模式，若總數量調小導致現有總和超過 newQty，從後方人員依序扣減至符合上限
+            let currentSum = getRowAllocatedQty(item);
+            if (currentSum > newQty) {
+              let excess = currentSum - newQty;
+              for (let i = state.people.length - 1; i >= 0 && excess > 0; i--) {
+                const pid = state.people[i].id;
+                const q = parseInt(item.allocations[pid].qty, 10) || 0;
+                if (q > 0) {
+                  const reduce = Math.min(q, excess);
+                  item.allocations[pid].qty = q - reduce;
+                  item.allocations[pid].checked = item.allocations[pid].qty > 0;
+                  excess -= reduce;
+                }
+              }
+            }
+          }
+        }
+
+        renderRowAllocations(item, tr);
+      }
+
+      // 新增品項列
+      function addItem() {
+        const newItem = createEmptyItem(state.people.map((p) => p.id));
+        state.items.push(newItem);
+        renderBody();
+        // 自動聚焦新列的品項名稱輸入框
+        const lastRowInput = tableBody.querySelector('tr:last-child input[type="text"]');
+        if (lastRowInput) lastRowInput.focus();
+      }
+
+      // 刪除品項列
+      function removeItem(itemId) {
+        if (state.items.length <= 1) return;
+        state.items = state.items.filter((it) => it.id !== itemId);
+        renderBody();
+      }
+
+      // 新增人員欄
+      function addPerson() {
+        const newIdx = state.people.length + 1;
+        const newPerson = { id: nextId('person'), name: `成員 ${newIdx}` };
+        state.people.push(newPerson);
+        state.items.forEach((item) => {
+          item.allocations[newPerson.id] = { checked: false, qty: 0 };
+        });
+        renderHead();
+        renderBody();
+      }
+
+      // 刪除人員欄
+      function removePerson(personId) {
+        if (state.people.length <= 1) return;
+        state.people = state.people.filter((p) => p.id !== personId);
+        state.items.forEach((item) => {
+          delete item.allocations[personId];
+        });
+        renderHead();
+        renderBody();
+      }
+
+      // 執行分帳計算與渲染結果
+      function calculateSplit() {
+        const personResults = {};
+        state.people.forEach((p, idx) => {
+          personResults[p.id] = {
+            id: p.id,
+            name: p.name.trim() || `成員 ${idx + 1}`,
+            total: 0,
+            breakdown: []
+          };
+        });
+
+        let totalBill = 0;
+        let totalAllocatedBill = 0;
+        const unallocatedItems = [];
+
+        state.items.forEach((item, idx) => {
+          const itemName = item.name.trim() || `品項 ${idx + 1}`;
+          const price = parseFloat(item.price) || 0;
+          const totalQty = parseInt(item.totalQty, 10) || 1;
+
+          if (price <= 0) return;
+          totalBill += price;
+
+          if (totalQty <= 1) {
+            // 均分模式
+            const participants = state.people.filter((p) => item.allocations[p.id]?.checked);
+            if (participants.length === 0) {
+              unallocatedItems.push(`${itemName}（$${price.toFixed(1)} 尚未勾選任何人員）`);
+              return;
+            }
+            const share = price / participants.length;
+            totalAllocatedBill += price;
+
+            participants.forEach((p) => {
+              personResults[p.id].total += share;
+              personResults[p.id].breakdown.push({
+                itemName,
+                detail: `均分 (${participants.length}人)`,
+                amount: share
+              });
+            });
+          } else {
+            // 按數量分模式
+            const unitPrice = price / totalQty;
+            const allocatedQty = getRowAllocatedQty(item);
+
+            if (allocatedQty < totalQty) {
+              const unallocatedAmount = unitPrice * (totalQty - allocatedQty);
+              unallocatedItems.push(
+                `${itemName}（已分配 ${allocatedQty}/${totalQty}，尚餘 $${unallocatedAmount.toFixed(1)} 未分配）`
+              );
+            }
+
+            state.people.forEach((p) => {
+              const qty = parseInt(item.allocations[p.id]?.qty, 10) || 0;
+              if (qty > 0) {
+                const amount = unitPrice * qty;
+                totalAllocatedBill += amount;
+                personResults[p.id].total += amount;
+                personResults[p.id].breakdown.push({
+                  itemName,
+                  detail: `${qty}/${totalQty} 份`,
+                  amount
+                });
+              }
+            });
+          }
+        });
+
+        // 更新總金額摘要（皆顯示至小數點後一位）
+        summaryTotalBill.textContent = `$${totalBill.toFixed(1)}`;
+        summaryAllocatedBill.textContent = `$${totalAllocatedBill.toFixed(1)}`;
+
+        // 顯示或隱藏未分配警告
+        if (unallocatedItems.length > 0) {
+          unallocatedList.innerHTML = '';
+          unallocatedItems.forEach((text) => {
+            const li = document.createElement('li');
+            li.textContent = text;
+            unallocatedList.appendChild(li);
+          });
+          unallocatedWarning.classList.remove('hidden');
+        } else {
+          unallocatedWarning.classList.add('hidden');
+        }
+
+        // 渲染每人應付金額卡片
+        resultCards.innerHTML = '';
+        state.people.forEach((p) => {
+          const res = personResults[p.id];
+          const card = document.createElement('div');
+          card.className = 'bg-white border border-slate-200/90 rounded-xl p-4 shadow-2xs flex flex-col justify-between hover:border-indigo-200 transition';
+
+          const headerDiv = document.createElement('div');
+          headerDiv.className = 'flex items-baseline justify-between border-b border-slate-100 pb-3';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'font-semibold text-slate-800 truncate pr-2';
+          nameSpan.textContent = res.name;
+
+          const amountSpan = document.createElement('span');
+          amountSpan.className = 'text-xl font-bold text-indigo-600 tabular-nums shrink-0';
+          amountSpan.textContent = `$${res.total.toFixed(1)}`;
+
+          headerDiv.appendChild(nameSpan);
+          headerDiv.appendChild(amountSpan);
+          card.appendChild(headerDiv);
+
+          const listDiv = document.createElement('div');
+          listDiv.className = 'mt-3 space-y-1.5 text-xs';
+
+          if (res.breakdown.length === 0) {
+            const emptyP = document.createElement('p');
+            emptyP.className = 'text-slate-400 py-1';
+            emptyP.textContent = '無參與分攤品項';
+            listDiv.appendChild(emptyP);
+          } else {
+            res.breakdown.forEach((b) => {
+              const row = document.createElement('div');
+              row.className = 'flex items-center justify-between text-slate-600';
+
+              const left = document.createElement('span');
+              left.className = 'truncate pr-2';
+              left.innerHTML = `${escapeHtml(b.itemName)} <span class="text-slate-400">· ${escapeHtml(b.detail)}</span>`;
+
+              const right = document.createElement('span');
+              right.className = 'font-medium text-slate-700 tabular-nums shrink-0';
+              right.textContent = `$${b.amount.toFixed(1)}`;
+
+              row.appendChild(left);
+              row.appendChild(right);
+              listDiv.appendChild(row);
+            });
+          }
+
+          card.appendChild(listDiv);
+          resultCards.appendChild(card);
+        });
+
+        resultSection.classList.remove('hidden');
+        resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      // 將結果區塊轉成 PNG Blob
+      async function renderResultBlob() {
+        const target = document.getElementById('result-section');
+        // 確保 Web Font 載入完成再截圖，否則 html2canvas 量到的是備用字型的尺寸
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        const canvas = await html2canvas(target, {
+          scale: 2,
+          backgroundColor: '#fafafa',
+          useCORS: true,
+          onclone: (doc) => {
+            const root = doc.getElementById('result-section');
+            // 只影響截圖用的複本：加上留白，避免內容貼邊
+            root.style.padding = '20px';
+            // truncate 的 overflow:hidden 會把偏移後的文字下半截裁掉，截圖時解除；
+            // 過長的名稱改為換行，圖片裡可看到完整內容
+            root.querySelectorAll('.truncate').forEach((el) => {
+              el.style.overflow = 'visible';
+              el.style.textOverflow = 'clip';
+              el.style.whiteSpace = 'normal';
+            });
+          }
+        });
+        return new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('canvas.toBlob 失敗'))), 'image/png');
+        });
+      }
+
+      function downloadBlob(blob) {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `分帳結果_${stamp}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // 匯出結果：clipboard 可用（如 https）就複製，否則（或複製失敗）下載
+      async function exportResultImage() {
+        if (resultSection.classList.contains('hidden')) return;
+        btnExport.disabled = true;
+        btnExportLabel.textContent = '處理中...';
+        try {
+          // 先啟動非同步繪圖，把 Promise 直接交給 ClipboardItem，
+          // 這樣 Safari 也不會因為 await 過久而失去使用者手勢授權
+          const blobPromise = renderResultBlob();
+          blobPromise.catch(() => {}); // 避免 clipboard 路徑下的 unhandled rejection
+
+          const canCopy =
+            window.isSecureContext &&
+            navigator.clipboard &&
+            typeof navigator.clipboard.write === 'function' &&
+            typeof window.ClipboardItem !== 'undefined';
+
+          if (canCopy) {
+            try {
+              await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+              showToast('已複製結果圖片到剪貼簿', 'success');
+              return;
+            } catch (err) {
+              console.warn('複製到剪貼簿失敗，改為下載：', err);
+            }
+          }
+
+          downloadBlob(await blobPromise);
+          showToast('已下載結果圖片', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('匯出圖片失敗，請稍後再試', 'error');
+        } finally {
+          btnExport.disabled = false;
+          btnExportLabel.textContent = '匯出圖片';
+        }
+      }
+
+      // 事件綁定
+      btnAddRow.addEventListener('click', addItem);
+      btnAddCol.addEventListener('click', addPerson);
+      btnCalculate.addEventListener('click', calculateSplit);
+      btnExport.addEventListener('click', exportResultImage);
+      btnReset.addEventListener('click', () => {
+        state = createInitialState();
+        resultSection.classList.add('hidden');
+        renderHead();
+        renderBody();
+        showToast('已重設表格內容', 'info');
+      });
+
+      // 初始化渲染
+      renderHead();
+      renderBody();
+    })();
+  </script>
+</body>
+</html>
