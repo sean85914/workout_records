@@ -1,0 +1,22 @@
+body {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px;
+    font-family: Arial, sans-serif;
+}
+
+label {
+    display: block;
+    margin: 8px 0;
+}
+
+/* 小於 16px 的話，iOS 點輸入框會自動放大畫面 */
+input, select, textarea, button {
+    font-size: 16px;
+    padding: 8px;
+}
+
+input, select, textarea {
+    box-sizing: border-box;
+    width: 100%;
+}

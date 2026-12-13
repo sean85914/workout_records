@@ -1,0 +1,30 @@
+// 自動完成的初始清單：只放常做的，其他直接打字輸入就好
+// 新打的名稱會自動記住，之後依使用次數排在前面
+// 命名慣例：器材縮寫放前面 (DB / KB / CABLE)，槓鈴不加
+export const EXERCISES = [
+    "SQUAT",
+    "FRONT SQUAT",
+    "BOX SQUAT",
+    "DEADLIFT",
+    "SUMO DL",
+    "RDL",
+    "CALF RAISE",
+    "DB SPLIT SQUAT",
+    "DB GOBLET SQUAT",
+    "BENCH PRESS",
+    "INCLINED BENCH PRESS",
+    "DB BENCH PRESS",
+    "DB INCLINED BENCH PRESS",
+    "PULL UP",
+    "ROW",
+    "DB ROW",
+    "V BAR ROW",
+    "SHOULDER PRESS",
+    "DB SHOULDER PRESS",
+    "DB LATERAL RAISE",
+    "FRONT RAISE",
+    "CABLE TRICEPS PULL DOWN",
+    "BICEPS CURL",
+    "KB SWING",
+    "FARMER WALK",
+];
