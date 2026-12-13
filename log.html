@@ -7,19 +7,34 @@
     <link rel="stylesheet" href="/styles/log.css">
 </head>
 <body>
+    <a href="./index.html">回到首頁</a>
     <form id="form">
+        <button type="button" id="superset">{ } 超級組</button>
         <label>項目
-            <input type="text" id="exercise" list="names" autocomplete="off" autocapitalize="characters" placeholder="例如 DB BENCH PRESS" required>
+            <span class="clearable">
+                <input type="text" id="exercise" list="names" autocomplete="off" autocapitalize="characters" placeholder="不在選項中可自行新增" required>
+                <button type="button" id="clearExercise" aria-label="清除項目">×</button>
+            </span>
         </label>
         <datalist id="names"></datalist>
         <label>重量 (kg)
-            <input type="number" id="weight" step="any" placeholder="自重留空">
+            <input type="number" id="weight" step="any" inputmode="decimal" placeholder="自重留空">
         </label>
-        <label>一組幾次
-            <input type="number" id="reps" min="1" required>
+        <label>每組
+            <span class="rep">
+                <input type="number" id="reps" min="1" inputmode="decimal" required>
+                <select id="unit">
+                    <option value="">次</option>
+                    <option value="S">秒</option>
+                    <option value="STEPS">步</option>
+                </select>
+            </span>
         </label>
-        <label>幾組
-            <input type="number" id="sets" min="1" required>
+        <label><span id="setsLabel">幾組</span>
+            <input type="number" id="sets" min="1" inputmode="decimal" required>
+        </label>
+        <label>備註
+            <input type="text" id="comment"/>
         </label>
         <button type="submit">加入</button>
     </form>
@@ -28,6 +43,8 @@
     <button type="button" id="copy">複製</button>
     <button type="button" id="undo">刪除上一筆</button>
     <button type="button" id="clear">清空</button>
+
+    <div class="toast-container"></div>
 
     <script type="module" src="scripts/log.js"></script>
 </body>
