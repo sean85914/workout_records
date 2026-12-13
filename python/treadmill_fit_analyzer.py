@@ -7,6 +7,9 @@ from collections import defaultdict
 import warnings
 
 
+SPD_THRES = 1.0  # m/s -> 3.6 km/h
+
+
 def message_values(message: Any) -> dict:
     """Return a plain dictionary of fields from a fitparse message."""
     return message.get_values()
@@ -39,11 +42,22 @@ def parse_treadmill_interval(fit_file, config):
         start_value = df_records.loc[curr_row, column]
         stop_value = start_value + value
         mask = (
-            (start_value <= df_records[column]) &
-            (df_records[column] <= stop_value) &
+            (df_records[column].between(start_value, stop_value)) &
             (df_records.index >= curr_row))
         if workout_type == 'train':
-            mask &= (df_records['enhanced_speed'] >= 1.0)
+            # 訓練段最後可能速度為 0 但距離不足，導致休息段也被納入
+            # 一開始轉換部分，也有可能還沒開始跑起來所以速度為 0
+            # mask 為 True 部分，由後往前看，找『前一筆大於閾值』、『後一筆小於閾值』的切換點
+            # 若該點存在，往後都設為 False
+            sub = df_records[mask]
+            prev_spd = sub['enhanced_speed'].shift(1)
+            curr_spd = sub['enhanced_speed']
+
+            trans_to_ge = (prev_spd >= SPD_THRES) & (curr_spd < SPD_THRES)
+            matched_idx = sub.index[trans_to_ge]
+            target_idx = matched_idx[-1] if len(matched_idx) > 0 else None
+            if target_idx is not None:
+                mask[target_idx:] = False
         df_records.loc[mask, 'lap'] = lap_no
         if len(df_records[df_records['lap'] == lap_no]) == 0:
             warnings.warn('Number of lap does not match!')
@@ -115,6 +129,3 @@ if __name__ == '__main__':
             str(next(base_path.glob(f'*_{day}.fit'))),
             config
         )
-
-        if day == '20261201':
-            breakpoint()
