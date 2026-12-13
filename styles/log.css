@@ -1,0 +1,128 @@
+body {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px;
+    font-family: Arial, sans-serif;
+}
+
+label {
+    display: block;
+    margin: 8px 0;
+}
+
+/* 小於 16px 的話，iOS 點輸入框會自動放大畫面 */
+input, select, textarea, button {
+    font-size: 16px;
+    padding: 8px;
+}
+
+input, select, textarea {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+#form {
+    position: relative;  /* 讓超級組按鈕定位在表單右上角 */
+}
+
+#form .rep {
+    display: flex;
+    gap: 8px;
+}
+
+#form .rep select {
+    width: auto;
+}
+
+#superset {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 13px;
+    line-height: 1;
+    padding: 2px 8px;  /* 高度要小於「項目」那行文字，才不會壓到輸入框 */
+}
+
+/* 超級組模式：左邊框提示目前加入的動作會包進 { } */
+#form.superset {
+    border-left: 4px solid #2c3e50;
+    padding-left: 12px;
+}
+
+#form.superset #superset {
+    background-color: #2c3e50;
+    color: white;
+}
+
+/* 輸入框右側的 × 清除按鈕 */
+.clearable {
+    position: relative;
+    display: block;
+}
+
+.clearable input {
+    padding-right: 40px;  /* 留位置給 ×，文字不會被蓋住 */
+}
+
+#clearExercise {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #888;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* 沒有文字時 (顯示 placeholder) 就不顯示 × */
+#exercise:placeholder-shown + #clearExercise {
+    display: none;
+}
+
+.toast-container {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none; /* 不擋住底層點擊 */
+  transform: translateX(-50%);
+}
+
+.toast {
+  min-width: 220px;
+  max-width: 360px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background-color: #1f2937;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: auto;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 狀態變體 */
+.toast--success {
+  background-color: #15803d;
+}
+
+.toast--error {
+  background-color: #b91c1c;
+}
