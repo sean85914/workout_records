@@ -268,3 +268,22 @@
 .filter-row {
     padding: 4px;
 }
+
+#logFab {
+    position: fixed;
+    right: 20px;
+    bottom: calc(20px + env(safe-area-inset-bottom)); /* 避開 iPhone 底部橫條 */
+    z-index: 99;
+    padding: 14px 20px;
+    border-radius: 999px;
+    background-color: #2c3e50;
+    color: white;
+    font-family: Arial, sans-serif;
+    font-weight: bold;
+    text-decoration: none;
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+#logFab:hover {
+    background-color: #34495e;
+}
