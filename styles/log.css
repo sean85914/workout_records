@@ -85,6 +85,24 @@ input, select, textarea {
     display: none;
 }
 
+
+.control {
+    display: flex;
+    align-items: center;
+}
+
+.control button {
+    margin-right: 4px;
+}
+
+.control label {
+    margin-left: auto;
+}
+
+#totalSet {
+    text-decoration: underline;
+}
+
 .toast-container {
   position: fixed;
   left: 50%;

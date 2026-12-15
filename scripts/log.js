@@ -99,6 +99,7 @@ function update() {
     $("superset").textContent = superset ? `結束超級組 (${superset.superset.length})` : "{ } 超級組";
     $("setsLabel").textContent = superset ? "幾輪 (結束時填)" : "幾組";
     $("sets").required = !superset;
+    $("totalSet").innerText = entries.reduce((acc, entry) => acc + (entry.sets || 0), 0);
 }
 
 $("form").onsubmit = event => {

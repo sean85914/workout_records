@@ -40,9 +40,12 @@
     </form>
 
     <textarea id="output" rows="10" readonly></textarea>
-    <button type="button" id="copy">複製</button>
-    <button type="button" id="undo">刪除上一筆</button>
-    <button type="button" id="clear">清空</button>
+    <div class="control">
+        <button type="button" id="copy">複製</button>
+        <button type="button" id="undo">刪除上一筆</button>
+        <button type="button" id="clear">清空</button>
+        <label>共 <span id="totalSet"> __ </span> 組</label>
+    </div>
 
     <div class="toast-container"></div>
 
