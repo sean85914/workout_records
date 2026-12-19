@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Any
 import os
 from fitparse import FitFile
 import pandas as pd
