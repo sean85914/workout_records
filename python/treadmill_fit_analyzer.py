@@ -1,30 +1,22 @@
 from __future__ import annotations
-from typing import Any
 import os
 from fitparse import FitFile
 import pandas as pd
 import matplotlib.pyplot as plt
 from collections import defaultdict
 import warnings
+from utils import message_values, get_offset, remove_unknown_columns
 
 
 SPD_THRES = 1.0  # m/s -> 3.6 km/h
 
 
-def message_values(message: Any) -> dict:
-    """Return a plain dictionary of fields from a fitparse message."""
-    return message.get_values()
-
-
 def parse_treadmill_interval(fit_file, config):
     fit = FitFile(fit_file)
-    activity = message_values(list(fit.get_messages("activity"))[0])
-    offset = activity['local_timestamp'] - activity['timestamp']
+    offset = get_offset(message_values(next(fit.get_messages("activity"))))
 
     records = [message_values(m) for m in fit.get_messages("record")]
-    df_records = pd.DataFrame(records)
-    valid_columns = [c for c in df_records.columns if not c.startswith('unknown')]  # remove unknown columns
-    df_records = df_records[valid_columns]
+    df_records = remove_unknown_columns(pd.DataFrame(records))
     df_records['timestamp'] = pd.to_datetime(df_records['timestamp']) + offset
     df_records['elapsed_time'] = (
         df_records['timestamp'] - df_records['timestamp'].iloc[0]
