@@ -79,7 +79,12 @@ function toText() {
         // 同一項目連續做就接在同一行 (自重不接，避免和重量混淆)
         if (previous && previous.name === e.name && previous.weight && e.weight &&
                 previous.unit === e.unit) {
-            lines[lines.length - 1] += ` ${set}`;
+            if (previous.weight === e.weight) {
+                // 相同重量，用+表示
+                lines[lines.length - 1] += `+${e.reps}${unit}*${e.sets}`;
+            } else {
+                lines[lines.length - 1] += ` ${set}`;
+            }
         } else {
             lines.push(`${e.name} ${set}`);
         }
