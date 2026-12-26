@@ -29,13 +29,13 @@ function renderDashboard(allStats) {
     }
 }
 
-function renderBestRecords(allBest) {
+function renderBestRecords(allBest, stravaRecords) {
     const container = document.getElementById("best-records");
     const items = [
         { emoji: "🏊", label: "游泳最長",   data: allBest.Swim?.bestDist, fmt: v => `${Math.round(v)}m` },
         { emoji: "🚴", label: "騎行最長",   data: allBest.Ride?.bestDist, fmt: v => `${v.toFixed(1)}km` },
-        { emoji: "🏃", label: "跑步最長",   data: allBest.Run?.bestDist,  fmt: v => `${v.toFixed(1)}km` },
         { emoji: "🚴", label: "騎行最大爬升", data: allBest.Ride?.bestElev, fmt: v => `${Math.round(v)}m` },
+        { emoji: "🏃", label: "跑步最長",   data: allBest.Run?.bestDist,  fmt: v => `${v.toFixed(1)}km` },
         { emoji: "🏃", label: "跑步最大爬升", data: allBest.Run?.bestElev,  fmt: v => `${Math.round(v)}m` },
     ];
 
@@ -45,6 +45,17 @@ function renderBestRecords(allBest) {
             <div class="best-record-row">
                 <span class="best-label">${emoji} ${label}</span>
                 <a href="${data.url}" target="_blank" class="best-value">${fmt(data.value)}</a>
+                <span class="best-date">${data.date}</span>
+            </div>
+        `);
+    });
+
+    Object.entries(stravaRecords).forEach(([dist, data]) => {
+        const url = `https://www.strava.com/activities/${data.ID}`;
+        container.insertAdjacentHTML("beforeend", `
+            <div class="best-record-row">
+                <span class="best-label">🏃 ${dist}</span>
+                <a href="${url}" target="_blank" class="best-value">${data.time}</a>
                 <span class="best-date">${data.date}</span>
             </div>
         `);
@@ -80,9 +91,23 @@ for (const type of types) {
     dashboardStats[capitalizedType] = parseDashboardData(capitalizedType, records);
     allBest[capitalizedType] = parseBestRecords(capitalizedType, records);
 }
+// Strava上的各距離跑步最佳紀錄，並加上日期
+const res = await fetch('./python/data/strava_run_best_efforts.json');
+const stravaRecords = await res.json();
+Object.entries(stravaRecords).forEach(([dist, data]) => {
+    const filterRow = rows.find(row => row.url.match(/[0-9]+$/)[0] === data.ID);
+    if (filterRow !== undefined) {
+        stravaRecords[dist].date = [
+            filterRow.start.getFullYear(),
+            String(filterRow.start.getMonth() + 1).padStart(2, "0"),
+            String(filterRow.start.getDate() + 1).padStart(2, "0"),
+        ].join("-");
+    }
+});
+
 
 renderDashboard(dashboardStats);
-renderBestRecords(allBest);
+renderBestRecords(allBest, stravaRecords);
 
 let trend = {
     type: document.querySelector(".type-btn.active").dataset.type,
@@ -125,6 +150,11 @@ document.querySelectorAll(".type-btn").forEach(btn => {
         updateChart();
     });
 });
+
+// 切換到最多的活動類型
+const sortedStats = Object.entries(dashboardStats)
+    .sort(([, a], [, b]) => b.count - a.count);
+document.querySelector(`button[data-type="${sortedStats[0][0]}"]`).click();
 
 document.querySelectorAll(".period-btn").forEach(btn => {
     btn.addEventListener("click", e => {
