@@ -109,6 +109,17 @@ def analyze(fit_file, threshold=1.0):
 
 
 if __name__ == "__main__":
-    df, fig = analyze("/Users/sean/Downloads/傍晚跑步.fit", 2.5)
+    from pathlib import Path
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("input_fit", type=str, help="Input FIT file path")
+    parser.add_argument(
+        "--velocity_threshold",
+        default=1.0, help="Velocity threshold to consider as rest, defaults to 1.0 (m/s).")
+    args = parser.parse_args()
+    df, fig = analyze(args.input_fit, args.velocity_threshold)
     print(df.to_string(index=False))
     plt.show()
+    fp = Path(args.input_fit)
+    fp = fp.with_suffix(".png")
+    fig.savefig(fp)
